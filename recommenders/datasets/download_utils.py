@@ -97,7 +97,14 @@ def unzip_file(zip_src, dst_dir, clean_zip_file=False):
         clean_zip_file (bool): Whether or not to clean the zip file.
     """
     fz = zipfile.ZipFile(zip_src, "r")
-    for file in fz.namelist():
-        fz.extract(file, dst_dir)
+    for name in fz.namelist():
+        target_path = os.path.join(dst_dir, name)
+        if not os.path.realpath(target_path).startswith(
+            os.path.realpath(dst_dir) + os.sep
+        ):
+            raise ValueError(
+                "Zip member '{}' would extract outside target directory".format(name)
+            )
+        fz.extract(name, dst_dir)
     if clean_zip_file:
         os.remove(zip_src)

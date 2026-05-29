@@ -17,7 +17,7 @@ from recommenders.utils.notebook_utils import is_databricks
 
 CRITEO_URL = {
     "full": "https://ndownloader.figshare.com/files/10082655",
-    "sample": "http://labs.criteo.com/wp-content/uploads/2015/04/dac_sample.tar.gz",
+    "sample": "https://labs.criteo.com/wp-content/uploads/2015/04/dac_sample.tar.gz",
 }
 DEFAULT_HEADER = (
     ["label"]
@@ -157,6 +157,16 @@ def extract_criteo(size, compressed_file, path=None):
         extracted_dir = path
 
     with tarfile.open(compressed_file) as tar:
+        for member in tar.getmembers():
+            member_path = os.path.join(extracted_dir, member.name)
+            if not os.path.realpath(member_path).startswith(
+                os.path.realpath(extracted_dir) + os.sep
+            ):
+                raise ValueError(
+                    "Tar member '{}' would extract outside target directory".format(
+                        member.name
+                    )
+                )
         tar.extractall(extracted_dir)
 
     filename_selector = {"sample": "dac_sample.txt", "full": "train.txt"}

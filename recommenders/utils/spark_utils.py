@@ -50,20 +50,13 @@ def start_or_get_spark(
     if submit_args:
         os.environ["PYSPARK_SUBMIT_ARGS"] = "{} pyspark-shell".format(submit_args)
 
-    spark_opts = [
-        'SparkSession.builder.appName("{}")'.format(app_name),
-        'master("{}")'.format(url),
-    ]
+    builder = SparkSession.builder.appName(app_name).master(url)
 
     if config is not None:
-        for key, raw_value in config.items():
-            value = (
-                '"{}"'.format(raw_value) if isinstance(raw_value, str) else raw_value
-            )
-            spark_opts.append('config("{key}", {value})'.format(key=key, value=value))
+        for key, value in config.items():
+            builder = builder.config(key, value)
 
     if config is None or "spark.driver.memory" not in config:
-        spark_opts.append('config("spark.driver.memory", "{}")'.format(memory))
+        builder = builder.config("spark.driver.memory", memory)
 
-    spark_opts.append("getOrCreate()")
-    return eval(".".join(spark_opts))
+    return builder.getOrCreate()
