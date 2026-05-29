@@ -1,6 +1,8 @@
 # Copyright (c) Microsoft Corporation. All rights reserved.
 # Licensed under the MIT License.
 
+import ast
+import json
 import os
 import shutil
 import pandas as pd
@@ -388,7 +390,7 @@ def _meta_preprocessing(meta_readfile):
     meta_r = open(meta_readfile, "r")
     meta_w = open(meta_writefile, "w")
     for line in meta_r:
-        line_new = eval(line)
+        line_new = ast.literal_eval(line)
         meta_w.write(line_new["asin"] + "\t" + line_new["categories"][0][-1] + "\n")
     meta_r.close()
     meta_w.close()
@@ -401,7 +403,7 @@ def _reviews_preprocessing(reviews_readfile):
     reviews_r = open(reviews_readfile, "r")
     reviews_w = open(reviews_writefile, "w")
     for line in reviews_r:
-        line_new = eval(line.strip())
+        line_new = ast.literal_eval(line.strip())
         reviews_w.write(
             str(line_new["reviewerID"])
             + "\t"
@@ -527,7 +529,7 @@ def _download_reviews(name, dest_path):
     """
 
     url = (
-        "http://snap.stanford.edu/data/amazon/productGraph/categoryFiles/"
+        "https://snap.stanford.edu/data/amazon/productGraph/categoryFiles/"
         + name
         + ".gz"
     )

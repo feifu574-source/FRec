@@ -1,12 +1,30 @@
 # Copyright (c) Microsoft Corporation. All rights reserved.
 # Licensed under the MIT License.
 
-import tensorflow as tf
-import numpy as np
+import io
+import logging
 import pickle
+
+import numpy as np
+import tensorflow as tf
 
 from recommenders.models.deeprec.io.iterator import BaseIterator
 from recommenders.models.newsrec.newsrec_utils import word_tokenize, newsample
+
+logger = logging.getLogger(__name__)
+
+_PICKLE_SAFE_MODULES = frozenset({"builtins", "collections", "numpy", "numpy.core.multiarray"})
+
+
+class _RestrictedUnpickler(pickle.Unpickler):
+    """Unpickler that only allows safe built-in and numpy types."""
+
+    def find_class(self, module, name):
+        if module in _PICKLE_SAFE_MODULES:
+            return super().find_class(module, name)
+        raise pickle.UnpicklingError(
+            "Disallowed class: {}.{}".format(module, name)
+        )
 
 __all__ = ["MINDIterator"]
 
@@ -55,16 +73,17 @@ class MINDIterator(BaseIterator):
         self.uid2index = self.load_dict(hparams.userDict_file)
 
     def load_dict(self, file_path):
-        """load pickle file
+        """Load pickle file using a restricted unpickler that only allows
+        safe built-in and numpy types.
 
         Args:
-            file path (str): file path
+            file_path (str): file path
 
         Returns:
             object: pickle loaded object
         """
         with open(file_path, "rb") as f:
-            return pickle.load(f)
+            return _RestrictedUnpickler(f).load()
 
     def init_news(self, news_file):
         """init news information given news file, such as news_title_index and nid2index.

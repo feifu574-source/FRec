@@ -3,7 +3,58 @@
 
 import pandas as pd
 
+from recommenders.evaluation.python_evaluation import (
+    rmse,
+    mae,
+    rsquared,
+    exp_var,
+    auc,
+    logloss,
+    precision_at_k,
+    recall_at_k,
+    ndcg_at_k,
+    map_at_k,
+)
 from recommenders.utils.constants import DEFAULT_K
+
+_METRIC_REGISTRY = {
+    "rmse": rmse,
+    "mae": mae,
+    "rsquared": rsquared,
+    "exp_var": exp_var,
+    "auc": auc,
+    "logloss": logloss,
+    "precision_at_k": precision_at_k,
+    "recall_at_k": recall_at_k,
+    "ndcg_at_k": ndcg_at_k,
+    "map_at_k": map_at_k,
+}
+
+
+def _resolve_metric(metric):
+    """Resolve a metric by name or callable.
+
+    Args:
+        metric: A callable or a string naming a known metric function.
+
+    Returns:
+        callable: The metric function.
+
+    Raises:
+        ValueError: If the metric string is not in the registry.
+    """
+    if callable(metric):
+        return metric
+    if isinstance(metric, str):
+        func = _METRIC_REGISTRY.get(metric)
+        if func is None:
+            raise ValueError(
+                "Unknown metric '{}'. Registered metrics: {}".format(
+                    metric, list(_METRIC_REGISTRY.keys())
+                )
+            )
+        return func
+    raise TypeError("metric must be a callable or a string, got {}".format(type(metric)))
 
 
 def compute_test_results(
@@ -15,8 +66,8 @@ def compute_test_results(
         model (object): TF model.
         train (pandas.DataFrame): Train set.
         test (pandas.DataFrame): Test set.
-        rating_metrics (list): List of rating metrics.
-        ranking_metrics (list): List of ranking metrics.
+        rating_metrics (list): List of rating metrics (callables or registered names).
+        ranking_metrics (list): List of ranking metrics (callables or registered names).
         k (int): top K recommendations
 
     Returns:
@@ -37,7 +88,8 @@ def compute_test_results(
     )
 
     for metric in rating_metrics:
-        test_results[metric] = eval(metric)(test, predictions)
+        metric_fn = _resolve_metric(metric)
+        test_results[metric] = metric_fn(test, predictions)
 
     # Ranking Metrics
     users, items, preds = [], [], []
@@ -56,7 +108,8 @@ def compute_test_results(
     all_predictions = merged[merged.rating.isnull()].drop("rating", axis=1)
 
     for metric in ranking_metrics:
-        test_results[metric] = eval(metric)(
+        metric_fn = _resolve_metric(metric)
+        test_results[metric] = metric_fn(
             test, all_predictions, col_prediction="prediction", k=k
         )
 
